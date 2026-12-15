@@ -15,6 +15,7 @@ import time
 import traceback
 import ipaddress
 import secrets
+import shlex
 
 from config import Config
 from jeedom.utils import SECRET_MASK, Utils
@@ -53,6 +54,13 @@ ADB_POWER_COMMANDS = {
     'power_on': ADB_SCREEN_ON + ' || input keyevent KEYCODE_POWER',
     'power_off': ADB_SCREEN_ON + ' && input keyevent KEYCODE_POWER',
 }
+
+
+def adb_launch_app_command(app: str) -> str:
+    """Commande shell ADB qui lance une application : un lien (contenant « :// ») est ouvert par la TV, un nom de paquet lance son activité principale"""
+    if '://' in app:
+        return f"am start -a android.intent.action.VIEW -d {shlex.quote(app)}"
+    return f"monkey -p {shlex.quote(app)} 1"
 
 
 def load_adb_signer(config: Config) -> PythonRSASigner:
@@ -906,7 +914,7 @@ class EQRemoteADB(object):
                 # Launch app via ADB
                 if value is not None:
                     self._logger.debug("[EQRemoteADB][SendCmd - Launch App] %s", value)
-                    await self._adb.shell(f"monkey -p {value} 1")
+                    await self._adb.shell(adb_launch_app_command(value))
             elif action in ADB_POWER_COMMANDS:
                 # La TV vérifie elle-même son écran au moment de la commande : aucun état mémorisé qui pourrait être périmé
                 self._logger.debug("[EQRemoteADB][SendCommand] %s :: %s", action, ADB_POWER_COMMANDS[action])
@@ -916,7 +924,7 @@ class EQRemoteADB(object):
                 keycode = self._config.key_mapping[action]
                 if action in ('oqee', 'youtube', 'netflix', 'primevideo', 'disneyplus', 'mycanal', 'plex', 'appletv', 'orangetv', 'molotov'):
                     # Launch app
-                    await self._adb.shell(f"monkey -p {keycode} 1")
+                    await self._adb.shell(adb_launch_app_command(keycode))
                 else:
                     # Send keycode
                     await self._adb.shell(f"input keyevent {keycode}")
