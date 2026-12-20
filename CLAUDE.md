@@ -14,3 +14,7 @@
 
 - Tests du démon et du PHP sans Jeedom : dans WSL (Debian 13, Python 3.12.16 par pyenv, PHP 8.4), comme sur une box ; mise en place : `../Documentation/_docs/dev-environment-wsl.md`. Depuis PowerShell, dans `resources/tvremoted` (WSL reprend le dossier courant) : `wsl -d Debian -- '$HOME/venvs/tvremote/bin/python' -m unittest discover -s tests -t .` (guillemets simples : `$HOME` est remplacé par bash, pas par PowerShell).
 - Le `.venv` Windows sert à VS Code (Pylance) ; le PHP Windows n'est pas utilisé.
+
+## JavaScript
+
+- Écouteurs posés sur un élément qui survit à la navigation (`document`, `document.body`, `window`, une fenêtre `jeeDialog`) : mécanisme du Core, avec une fonction nommée préfixée par l'identifiant du plugin, `document.body.unRegisterEvent('click', 'tvremotePageClick').registerEvent('click', function tvremotePageClick(event) { … })`. Le Core les retire au changement de page, et le retrait par nom évite les doublons quand le script est réexécuté. Jamais de garde `window._…Attached`, ni de fonction rangée sur `window`. Pont jQuery : espace de noms, `$('body').off('evt.tvremoteBridge').on('evt.tvremoteBridge', …)`.
