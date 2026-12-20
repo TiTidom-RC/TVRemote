@@ -18,6 +18,18 @@
 
 require_once dirname(__FILE__) . '/../../../core/php/core.inc.php';
 
+/**
+ * Accès à l'API du plugin limité au serveur local (mode de l'API dans la configuration de Jeedom) : seul le démon
+ * l'utilise, par 127.0.0.1. Réappliqué à chaque mise à jour, journalisé quand il change.
+ */
+function tvremote_restrictApiToLocalhost() {
+    $apiMode = config::byKey('api::tvremote::mode');
+    if ($apiMode != 'localhost') {
+        config::save('api::tvremote::mode', 'localhost');
+        log::add('tvremote', 'info', '[API] Accès à l\'API du plugin limité au serveur local (était : ' . ($apiMode == '' ? 'enable' : $apiMode) . ')');
+    }
+}
+
 // Fonction exécutée automatiquement après l'installation du plugin
 function tvremote_install() {
     $pluginVersion = tvremote::getPluginVersion();
@@ -27,6 +39,7 @@ function tvremote_install() {
     message::add('tvremote', 'Installation du plugin TV Remote (Version : ' . $pluginVersion . ')', null, null);
 
     tvremote::getPythonDepFromRequirements();
+    tvremote_restrictApiToLocalhost();
 
     if (config::byKey('pythonVersion', 'tvremote') == '') {
         config::save('pythonVersion', '?.?.?', 'tvremote');
@@ -85,6 +98,7 @@ function tvremote_update() {
     }
 
     tvremote::getPythonDepFromRequirements();
+    tvremote_restrictApiToLocalhost();
 
     if (config::byKey('pythonVersion', 'tvremote') == '') {
         config::save('pythonVersion', '?.?.?', 'tvremote');
