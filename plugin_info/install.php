@@ -86,8 +86,8 @@ function tvremote_install() {
     $pluginVersion = tvremote::getPluginVersion();
     config::save('pluginVersion', $pluginVersion, 'tvremote');
 
-    message::removeAll('tvremote');
-    message::add('tvremote', 'Installation du plugin TV Remote (Version : ' . $pluginVersion . ')', null, null);
+    message::removeAll('tvremote', 'install');
+    message::add('tvremote', sprintf(__('Activation du plugin TV Remote (version %s)', __FILE__), $pluginVersion), '', 'install');
 
     tvremote::getPythonDepFromRequirements();
     tvremote_restrictApiToLocalhost();
@@ -144,8 +144,8 @@ function tvremote_update() {
     config::save('pluginVersion', $pluginVersion, 'tvremote');
 
     if (config::byKey('disableUpdateMsg', 'tvremote', '0') === '0') {
-        message::removeAll('tvremote');
-        message::add('tvremote', 'Mise à jour du plugin TV Remote (Version : ' . $pluginVersion . ')', null, null);
+        message::removeAll('tvremote', 'update');
+        message::add('tvremote', sprintf(__('Mise à jour du plugin TV Remote (version %s)', __FILE__), $pluginVersion), '', 'update');
     }
 
     tvremote::getPythonDepFromRequirements();
