@@ -63,9 +63,8 @@ class Publisher():
     REQUEST_TIMEOUT = 30
 
     def __init__(self, callback_url: str, api_key: str, cycle: float = 0.5) -> None:
-        self._jeedom_session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.REQUEST_TIMEOUT))
+        self._jeedom_session = aiohttp.ClientSession(headers={'X-Api-Key': api_key}, timeout=aiohttp.ClientTimeout(total=self.REQUEST_TIMEOUT))
         self._callback_url = callback_url
-        self._api_key = api_key
         self._cycle = cycle if (cycle > 0 and cycle < 10) else 0.5
         self._logger = logging.getLogger(__name__)
 
@@ -78,8 +77,7 @@ class Publisher():
     async def test_callback(self):
         """test_callback will return true if communication with Jeedom is successful or false otherwise"""
         try:
-            async with self._jeedom_session.get(self._callback_url + '?test=1&apikey=' + self._api_key,
-                                                timeout=aiohttp.ClientTimeout(total=10)) as resp:
+            async with self._jeedom_session.post(self._callback_url, json={'test': 1}, timeout=aiohttp.ClientTimeout(total=10)) as resp:
                 if resp.status != 200:
                     self._logger.error("[PUBLISHER] Please check your network configuration page: %s-%s", resp.status, resp.reason)
                     return False
@@ -118,7 +116,7 @@ class Publisher():
         return true or false if successful
         """
         self._logger.debug('[PUBLISHER] Send to jeedom :  %s', payload)
-        async with self._jeedom_session.post(self._callback_url + '?apikey=' + self._api_key, json=payload) as resp:
+        async with self._jeedom_session.post(self._callback_url, json=payload) as resp:
             if resp.status != 200:
                 self._logger.error('[PUBLISHER] Error on send request to jeedom, return %s-%s', resp.status, resp.reason)
                 return False
