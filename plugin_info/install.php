@@ -30,6 +30,57 @@ function tvremote_restrictApiToLocalhost() {
     }
 }
 
+/**
+ * Ménage dans les répertoires du plugin : fichiers d'anciennes versions, que la mise à jour du Core ne supprime pas.
+ *
+ * Appelée par le Core après chaque installation ou mise à jour du plugin, même désactivé, avant tvremote_install ou
+ * tvremote_update. N'utilise pas la classe tvremote : le Core ne la charge pas quand le plugin est désactivé.
+ */
+function tvremote_post_plugin_install(): void {
+    $pluginDir = dirname(__DIR__);
+    try {
+        $pathsToRemove = array(
+            // Accepte fichiers ET répertoires (rm -rf) — ajouter ici les chemins à supprimer à chaque mise à jour
+            $pluginDir . '/core/php/.htaccess',
+            // Fichiers de développement livrés par d'anciennes versions (exclus de l'archive)
+            $pluginDir . '/.github',
+            $pluginDir . '/.vscode',
+            $pluginDir . '/tests',
+            $pluginDir . '/.gitattributes',
+            $pluginDir . '/.gitignore',
+            $pluginDir . '/CLAUDE.md',
+            $pluginDir . '/README.md',
+            $pluginDir . '/phpstan.neon.dist',
+            $pluginDir . '/.flake8',
+            $pluginDir . '/ruff.toml',
+            $pluginDir . '/resources/tvremoted/tests',
+        );
+        $cleanupRemoved = 0;
+        $cleanupErrors = 0;
+        foreach ($pathsToRemove as $path) {
+            if (file_exists($path)) {
+                $output = array();
+                $returnVar = 0;
+                exec('rm -rf ' . escapeshellarg($path) . ' 2>&1', $output, $returnVar);
+                if ($returnVar !== 0) {
+                    $cleanupErrors++;
+                    log::add('tvremote', 'warning', '[CLEANUP_KO] Echec suppression "' . $path . '" (Code: ' . $returnVar . ') : ' . implode(' ', $output));
+                } else {
+                    $cleanupRemoved++;
+                    log::add('tvremote', 'info', '[CLEANUP_OK] Chemin supprimé : ' . $path);
+                }
+            }
+        }
+        $cleanupSummary = count($pathsToRemove) . ' chemin(s) vérifié(s), ' . $cleanupRemoved . ' supprimé(s)';
+        if ($cleanupErrors > 0) {
+            $cleanupSummary .= ', ' . $cleanupErrors . ' erreur(s)';
+        }
+        log::add('tvremote', 'debug', '[CLEANUP] ' . $cleanupSummary);
+    } catch (Exception $e) {
+        log::add('tvremote', 'warning', '[CLEANUP_KO] Erreur lors du nettoyage : ' . $e->getMessage());
+    }
+}
+
 // Fonction exécutée automatiquement après l'installation du plugin
 function tvremote_install() {
     $pluginVersion = tvremote::getPluginVersion();
@@ -153,37 +204,6 @@ function tvremote_update() {
         }
     }
 
-    // Nettoyage des anciens fichiers et répertoires obsolètes
-    $pluginDir = dirname(__DIR__);
-    try {
-        $pathsToRemove = array(
-            // Accepte fichiers ET répertoires (rm -rf) — ajouter ici les chemins à supprimer à chaque mise à jour
-            $pluginDir . '/core/php/.htaccess',
-        );
-        $cleanupRemoved = 0;
-        $cleanupErrors = 0;
-        foreach ($pathsToRemove as $path) {
-            if (file_exists($path)) {
-                $output = array();
-                $returnVar = 0;
-                exec('rm -rf ' . escapeshellarg($path) . ' 2>&1', $output, $returnVar);
-                if ($returnVar !== 0) {
-                    $cleanupErrors++;
-                    log::add('tvremote', 'warning', '[CLEANUP_KO] Echec suppression "' . $path . '" (Code: ' . $returnVar . ') : ' . implode(' ', $output));
-                } else {
-                    $cleanupRemoved++;
-                    log::add('tvremote', 'info', '[CLEANUP_OK] Chemin supprimé : ' . $path);
-                }
-            }
-        }
-        $cleanupSummary = count($pathsToRemove) . ' chemin(s) vérifié(s), ' . $cleanupRemoved . ' supprimé(s)';
-        if ($cleanupErrors > 0) {
-            $cleanupSummary .= ', ' . $cleanupErrors . ' erreur(s)';
-        }
-        log::add('tvremote', 'debug', '[CLEANUP] ' . $cleanupSummary);
-    } catch (Exception $e) {
-        log::add('tvremote', 'warning', '[CLEANUP_KO] Erreur lors du nettoyage : ' . $e->getMessage());
-    }
 }
 
 // Fonction exécutée automatiquement après la suppression du plugin
