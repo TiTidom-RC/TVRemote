@@ -23,6 +23,10 @@ class tvremote extends eqLogic {
 
     const PYTHON3_PATH = __DIR__ . '/../../resources/venv/bin/python3';
     const PYENV_PATH = '/opt/pyenv/bin/pyenv';
+    /** Port du démon par défaut (ordres de Jeedom) */
+    const SOCKET_PORT = '61112';
+    /** Limite d'attente du démarrage du démon, en secondes */
+    private const DAEMON_START_TIMEOUT = 20;
 
     /*
      * Permet de définir les possibilités de personnalisation du widget (en cas d'utilisation de la fonction 'toHtml' par exemple)
@@ -104,28 +108,28 @@ class tvremote extends eqLogic {
         return $return;
     }
 
+    private static function daemonPidFile(): string {
+        return jeedom::getTmpFolder(__CLASS__) . '/deamon.pid'; // ne PAS modifier
+    }
+
+    /**
+     * Numéro du démon démarré (son fichier PID est écrit une fois le démarrage réussi), 0 s'il ne tourne pas.
+     */
+    private static function daemonPid(): int {
+        $pid = (int)@file_get_contents(self::daemonPidFile());
+        return $pid > 0 && @posix_getsid($pid) !== false ? $pid : 0;
+    }
+
+    /**
+     * Lit l'état du démon, sans rien modifier.
+     */
     public static function deamon_info() {
-        $return = array();
-        $return['log'] = __CLASS__;
-        $return['state'] = 'nok';
-        $pid_file = jeedom::getTmpFolder(__CLASS__) . '/deamon.pid';
-        if (file_exists($pid_file)) {
-            if (@posix_getsid(trim(file_get_contents($pid_file)))) {
-                $return['state'] = 'ok';
-            } else {
-                shell_exec(system::getCmdSudo() . 'rm -rf ' . $pid_file . ' 2>&1 > /dev/null');
-            }
-        }
-        $return['launchable'] = 'ok';
-        return $return;
+        return ['log' => __CLASS__, 'state' => self::daemonPid() > 0 ? 'ok' : 'nok', 'launchable' => 'ok'];
     }
 
     public static function deamon_start() {
+        // Toujours, même si le démon est vu arrêté : un démon sans fichier PID garderait le port, et aucun autre ne pourrait démarrer
         self::deamon_stop();
-        $deamon_info = self::deamon_info();
-        if ($deamon_info['launchable'] !== 'ok') {
-            throw new Exception(__('Veuillez vérifier la configuration', __FILE__));
-        }
 
         try {
             self::getPyEnvVersion();
@@ -134,53 +138,90 @@ class tvremote extends eqLogic {
             log::add('tvremote', 'error', '[DAEMON][START][PyVersions] Exception :: ' . self::maskSecrets($e->getMessage()));
         }
 
+        $cmd = self::daemonCommand();
+        log::add(__CLASS__, 'debug', 'Daemon Cmd :: ' . self::maskSecrets($cmd));
+        log::add(__CLASS__, 'info', 'Lancement du démon');
+        $launched = (int)exec($cmd . ' & echo $!');
+        $deadline = microtime(true) + self::DAEMON_START_TIMEOUT;
+        while (self::daemonPid() === 0) {
+            // Démon déjà terminé : échec, ou port pris par un autre lancé au même moment, qui finit de démarrer
+            if (@posix_getsid($launched) === false) {
+                $deadline = min($deadline, microtime(true) + 5);
+            }
+            if (microtime(true) >= $deadline) {
+                $conflict = self::portConflict();
+                log::add(__CLASS__, 'error', $conflict ?? __('Impossible de lancer le démon, vérifiez le log', __FILE__),
+                    $conflict === null ? 'unableStartDeamon' : 'unableStartDeamon::port');
+                return false;
+            }
+            usleep(200000);
+        }
+        message::removeAll(__CLASS__, 'unableStartDeamon', true);
+        config::save('scanState', '0', 'tvremote');
+        return true;
+    }
+
+    /**
+     * Port du démon déjà pris par un autre plugin ou un autre programme : message qui donne son nom, jamais sa ligne de commande, qui peut
+     * contenir un secret. null si le port n'est pas en cause.
+     */
+    private static function portConflict(): ?string {
+        $port = (int)config::byKey('socketport', __CLASS__, self::SOCKET_PORT);
+        // Même ouverture que celle du démon
+        $socket = socket_create(AF_INET, SOCK_STREAM, SOL_TCP);
+        if ($socket === false) {
+            return null;
+        }
+        socket_set_option($socket, SOL_SOCKET, SO_REUSEADDR, 1);
+        $inUse = !@socket_bind($socket, '127.0.0.1', $port) && socket_last_error($socket) === SOCKET_EADDRINUSE;
+        socket_close($socket);
+        if (!$inUse) {
+            return null;
+        }
+        // Seuls les numéros des processus sont écrits sur la sortie, le premier suffit
+        $pid = (int)exec(system::getCmdSudo() . 'fuser ' . $port . '/tcp 2>/dev/null');
+        if (preg_match('~/plugins/([\w-]+)/~', (string)@file_get_contents('/proc/' . $pid . '/cmdline'), $match) === 1) {
+            if ($match[1] === __CLASS__) {
+                return null; // démon lancé au même moment, encore en cours de démarrage
+            }
+            return sprintf(__("Le port %s est déjà utilisé par le plugin « %s » : changez le port de l'un des deux plugins", __FILE__), $port, $match[1]);
+        }
+        $program = trim((string)@file_get_contents('/proc/' . $pid . '/comm'));
+        if ($program !== '') {
+            return sprintf(__("Le port %s est déjà utilisé par le programme « %s » : changez le port de l'un des deux", __FILE__), $port, $program);
+        }
+        return sprintf(__("Le port %s est déjà utilisé par un autre programme : changez le port de l'un des deux", __FILE__), $port);
+    }
+
+    /**
+     * Commande de lancement du démon, sa sortie écrite dans son log. Contient la clé API : jamais journalisée sans maskSecrets().
+     */
+    private static function daemonCommand(): string {
         $path = realpath(__DIR__ . '/../../resources/tvremoted');
         $cmd = self::PYTHON3_PATH . " {$path}/tvremoted.py";
         $cmd .= ' --loglevel ' . log::convertLogLevel(log::getLogLevel(__CLASS__));
         $cmd .= ' --tvloglevel ' . config::byKey('tvLogLevel', __CLASS__, 'daemon');
         $cmd .= ' --logfiltersenabled ' . (config::byKey('logFiltersEnabled', __CLASS__, '0') ? '1' : '0');
         $cmd .= ' --pluginversion ' . config::byKey('pluginVersion', __CLASS__, '0.0.0');
-        $cmd .= ' --socketport ' . config::byKey('socketport', __CLASS__, '55112');
+        $cmd .= ' --socketport ' . config::byKey('socketport', __CLASS__, self::SOCKET_PORT);
         $cmd .= ' --cyclefactor ' . config::byKey('cyclefactor', __CLASS__, '1.0');
         $cmd .= ' --jeedomname ' . preg_replace('/\s+/', '', config::byKey('name', 'core', 'Jeedom'));
         $cmd .= ' --callback ' . network::getNetworkAccess('internal', 'http:127.0.0.1:port:comp') . '/plugins/tvremote/core/php/jeetvremote.php'; // chemin du callback
-        log::add(__CLASS__, 'debug', 'Daemon Cmd (w/o APIKey) :: ' . self::maskSecrets($cmd));
         $cmd .= ' --apikey ' . jeedom::getApiKey(__CLASS__);
-        $cmd .= ' --pid ' . jeedom::getTmpFolder(__CLASS__) . '/deamon.pid'; // ne PAS modifier
-        log::add(__CLASS__, 'info', 'Lancement du démon');
-        $result = exec($cmd . ' >> ' . log::getPathToLog('tvremote_daemon') . ' 2>&1 &');
-        $i = 0;
-        while ($i < 20) {
-            $deamon_info = self::deamon_info();
-            if ($deamon_info['state'] == 'ok') {
-                break;
-            }
-            sleep(1);
-            $i++;
-        }
-        if ($i >= 20) {
-            log::add(__CLASS__, 'error', __('Impossible de lancer le démon, vérifiez le log', __FILE__), 'unableStartDeamon');
-            return false;
-        }
-        message::removeAll(__CLASS__, 'unableStartDeamon');
-        config::save('scanState', '0', 'tvremote');
-        return true;
+        $cmd .= ' --pid ' . self::daemonPidFile();
+        return $cmd . ' >> ' . log::getPathToLog('tvremote_daemon') . ' 2>&1';
     }
 
     public static function deamon_stop() {
-        $pid_file = jeedom::getTmpFolder(__CLASS__) . '/deamon.pid'; // Ne PAS modifier
-        if (file_exists($pid_file)) {
-            $pid = intval(trim(file_get_contents($pid_file)));
-            if ($pid > 0) {
-                system::kill($pid, false); // SIGTERM seul, sans SIGKILL immédiat
-                for ($i = 0; $i < 30 && file_exists($pid_file); $i++) {
-                    usleep(100000); // Attend max 3s que le processus meure
-                }
+        $pid = self::daemonPid();
+        if ($pid > 0) {
+            system::kill($pid, false); // SIGTERM seul, sans SIGKILL immédiat : le démon s'arrête proprement
+            for ($i = 0; $i < 30 && @posix_getsid($pid) !== false; $i++) {
+                usleep(100000); // Attend max 3s que le processus meure
             }
-            @unlink($pid_file);
         }
-        system::kill('tvremoted.py'); // SIGKILL de sécurité si zombie
-        system::fuserk(config::byKey('socketport', __CLASS__, '55112'));
+        @unlink(self::daemonPidFile());
+        system::kill('tvremoted.py'); // Démon bloqué, en cours de démarrage ou sans fichier PID
     }
 
     /**
@@ -220,7 +261,7 @@ class tvremote extends eqLogic {
                 throw new Exception('socket_create :: ' . socket_strerror(socket_last_error()));
             }
             // socket_connect renvoie false sans lever d'exception (port fermé : démon en cours de démarrage ou d'arrêt)
-            if (!@socket_connect($socket, '127.0.0.1', config::byKey('socketport', __CLASS__, '55112'))) {
+            if (!@socket_connect($socket, '127.0.0.1', config::byKey('socketport', __CLASS__, self::SOCKET_PORT))) {
                 $error = socket_strerror(socket_last_error($socket));
                 socket_close($socket);
                 throw new Exception('socket_connect :: ' . $error);

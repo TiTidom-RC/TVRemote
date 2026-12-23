@@ -11,6 +11,11 @@
 - Le poste de dev tourne en PHP 8.4 (dans WSL, Debian 13), la version la plus haute, pour faire apparaître les régressions et les `Deprecated` (installation : `../Documentation/_docs/dev-environment-wsl.md`).
 - **Propriétés des classes du plugin qui étendent `eqLogic` ou `cmd`** : leur nom commence toujours par `_`, statiques comprises. Le Core (`DB::getFields`) prend toute autre propriété pour une colonne de la table `eqLogic` ou `cmd`, et la sauvegarde d'un équipement ou d'une commande échoue (« Unknown column … »). Les variables locales et les constantes ne sont pas concernées.
 
+## Cycle de vie du démon
+
+- Le démarrage, l'arrêt et le fichier PID suivent le modèle commun à tous les plugins (repo Documentation, `_docs/daemon-reference.md`) : port ouvert, Jeedom vérifié, fichier PID, puis `daemonStarted` ; `deamon_start()` appelle toujours `deamon_stop()` ; un port pris par un autre programme est signalé (`portConflict()`), jamais libéré de force.
+- Tests : `tests/test_daemonLifecycle.py` et `tests/php/check_daemon_lifecycle.php` (vrai démon, faux Jeedom, aucune TV contactée).
+
 ## Tests
 
 - Tests du démon et du PHP sans Jeedom : dans WSL (Debian 13, Python 3.12.16 par pyenv, PHP 8.4), comme sur une box ; mise en place : `../Documentation/_docs/dev-environment-wsl.md`. Depuis PowerShell, dans `resources/tvremoted` (WSL reprend le dossier courant) : `wsl -d Debian -- '$HOME/venvs/tvremote/bin/python' -m unittest discover -s tests -t .` (guillemets simples : `$HOME` est remplacé par bash, pas par PowerShell).

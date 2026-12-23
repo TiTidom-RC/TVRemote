@@ -48,7 +48,7 @@ function tvremote_install() {
         config::save('pyenvVersion', '?.?.?', 'tvremote');
     }
     if (config::byKey('socketport', 'tvremote') == '') {
-        config::save('socketport', '55112', 'tvremote');
+        config::save('socketport', tvremote::SOCKET_PORT, 'tvremote');
     }
     if (config::byKey('cyclefactor', 'tvremote') == '') {
         config::save('cyclefactor', '1.0', 'tvremote');
@@ -107,7 +107,7 @@ function tvremote_update() {
         config::save('pyenvVersion', '?.?.?', 'tvremote');
     }
     if (config::byKey('socketport', 'tvremote') == '') {
-        config::save('socketport', '55112', 'tvremote');
+        config::save('socketport', tvremote::SOCKET_PORT, 'tvremote');
     }
     if (config::byKey('cyclefactor', 'tvremote') == '') {
         config::save('cyclefactor', '1.0', 'tvremote');

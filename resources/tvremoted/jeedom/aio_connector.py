@@ -9,7 +9,7 @@ from .utils import maskSecrets
 
 
 class Listener():
-    """This class allow to create an asyncio task that will open a socket server and listen to it until task is canceled. `on_message` call_back will be call with the message as a dict as argument"""
+    """Ouvre le port d'écoute (open), puis appelle `on_message` avec chaque message reçu (dict) jusqu'à l'annulation de la tâche `listen`"""
     def __new__(cls, *args, **kwargs):
         if not hasattr(cls, 'instance'):
             cls.instance = super().__new__(cls)
@@ -20,21 +20,20 @@ class Listener():
         self._socket_port = socket_port
         self._on_message = on_message
         self._logger = logging.getLogger(__name__)
+        self._server: asyncio.Server | None = None
 
-    @staticmethod
-    def create_listen_task(socket_host: str, socket_port: int, on_message: Callable[[dict], Awaitable[None]]):
-        """ Helper function to create the listen task"""
-        listener = Listener(socket_host, socket_port, on_message)
-        return asyncio.create_task(listener.listen())
+    async def open(self) -> None:
+        """Ouvre le port d'écoute. Lève OSError s'il est déjà pris."""
+        self._server = await asyncio.start_server(self._handle_read, self._socket_host, port=self._socket_port)
+        self._logger.info('[LISTENER] Listening on %s:%s', self._socket_host, self._socket_port)
 
-    async def listen(self):
-        """ listen function, as task should be made out of it. Don't use this function directly by use `create_listen_task()` instead"""
+    async def listen(self) -> None:
+        """Traite les messages reçus, après `open`. À lancer dans une tâche."""
+        if self._server is None:
+            raise RuntimeError('Listener.open() must be called first')
         try:
-            server = await asyncio.start_server(self._handle_read, self._socket_host, port=self._socket_port)
-
-            async with server:
-                self._logger.info('[LISTENER] Listening on %s:%s', self._socket_host, self._socket_port)
-                await server.serve_forever()
+            async with self._server:
+                await self._server.serve_forever()
         except asyncio.CancelledError:
             self._logger.info("[LISTENER] Listening cancelled")
 
@@ -79,7 +78,8 @@ class Publisher():
     async def test_callback(self):
         """test_callback will return true if communication with Jeedom is successful or false otherwise"""
         try:
-            async with self._jeedom_session.get(self._callback_url + '?test=1&apikey=' + self._api_key) as resp:
+            async with self._jeedom_session.get(self._callback_url + '?test=1&apikey=' + self._api_key,
+                                                timeout=aiohttp.ClientTimeout(total=10)) as resp:
                 if resp.status != 200:
                     self._logger.error("[PUBLISHER] Please check your network configuration page: %s-%s", resp.status, resp.reason)
                     return False
