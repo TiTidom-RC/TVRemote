@@ -31,7 +31,7 @@ VENV_DIR=${BASE_DIR}/venv
 PYENV_OLDDIR=${BASE_DIR}/pyenv
 PYENV_DIR=/opt/pyenv
 PYTHON_VERSION=3.12.16
-LOCK_FILE=/run/titidom-plugins-install.lock
+LOCK_FILE=/run/jeedom-pyenv.lock
 LOCK_TIMEOUT=3600
 
 FORCE_INST_UPDATES=0
