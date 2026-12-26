@@ -33,10 +33,9 @@ const SELECTORS = Object.freeze({
   REFRESH_SELECT: '.cmdAttr[data-l2key=cmdToRefresh]'
 })
 
-// Bridge jQuery events to native CustomEvents (unidirectional: jQuery → CustomEvents)
-if (typeof jQuery !== 'undefined' && !window.tvremoteBridgeAttached) {
-  window.tvremoteBridgeAttached = true
-  
+// Bridge jQuery events to native CustomEvents (unidirectional: jQuery → CustomEvents). Espace de noms .tvremoteBridge :
+// le pont du chargement précédent est retiré (off) avant d'être remis (on), un seul pont et toujours le code à jour
+if (typeof jQuery !== 'undefined') {
   const eventsToBridge = [
     'tvremote::scanState',
     'tvremote::scanResult',
@@ -46,7 +45,7 @@ if (typeof jQuery !== 'undefined' && !window.tvremoteBridgeAttached) {
   
   eventsToBridge.forEach(eventName => {
     // jQuery → CustomEvents
-    $('body').on(eventName, function(event, data) {
+    $('body').off(eventName + '.tvremoteBridge').on(eventName + '.tvremoteBridge', function(event, data) {
       if (event.originalEvent?.__bridged) return  // Prevent infinite loop
       
       const customEvent = new CustomEvent(eventName, {
@@ -228,8 +227,10 @@ function addCmdToTable(_cmd) {
 (() => {
   const { TABLE_CMD, CMD_TYPE_SELECT } = SELECTORS
   const tableCmdElement = document.querySelector(TABLE_CMD)
-  if (tableCmdElement && !tableCmdElement._cmdTypeListenerAttached) {
-    tableCmdElement.addEventListener('change', (event) => {
+  if (tableCmdElement) {
+    // Fonction nommée, retirée puis reposée à chaque exécution du script (registerEvent : retirée par le Core au
+    // changement de page)
+    tableCmdElement.unRegisterEvent('change', 'tvremoteCmdTypeChange').registerEvent('change', function tvremoteCmdTypeChange(event) {
       if (!event.target.matches(CMD_TYPE_SELECT)) return
       
       const tr = event.target.closest('tr')
@@ -277,7 +278,6 @@ function addCmdToTable(_cmd) {
         if (elements.cmdToRefresh) elements.cmdToRefresh.unseen()
       }
     })
-    tableCmdElement._cmdTypeListenerAttached = true
   }
 })()
 
@@ -499,134 +499,110 @@ const changeScanState = (_scanState) => {
 // Event handlers initialization (IIFE pattern for encapsulation)
 // In Jeedom context, this script may be reloaded when navigating between pages
 ;(function() {
-  // Initialize handlers object only once
-  if (!window.tvremoteEventHandlers) {
-    window.tvremoteEventHandlers = {}
-  }
-  
-  // Define handler functions only if not already defined (persistent across page reloads)
-  if (!window.tvremoteEventHandlers.adbPairing) {
-    window.tvremoteEventHandlers.adbPairing = function(event) {
-      const _option = event.detail
-      if (!_option) return
-      
-      const { friendly_name, mac, adb_paired, message: errorMsg, auto_detected } = _option
-      const deviceName = friendly_name || mac
-      const adbStatus = document.getElementById('adb-pairing-status')
-      
-      if (adb_paired === 1) {
-        if (!auto_detected) {
-          jeedomUtils.showAlert({ message: `{{Appairage ADB réussi pour}} ${deviceName}`, level: 'success' })
-        }
-        if (adbStatus) {
-          updatePairingStatusBadge(adbStatus, true)
-        }
-      } else {
+  // Fonctions nommées, retirées puis reposées à chaque exécution du script, et retirées par le Core au changement de
+  // page (registerEvent)
+  document.body.unRegisterEvent('tvremote::adbPairingResult', 'tvremoteAdbPairing').registerEvent('tvremote::adbPairingResult', function tvremoteAdbPairing(event) {
+    const _option = event.detail
+    if (!_option) return
+    
+    const { friendly_name, mac, adb_paired, message: errorMsg, auto_detected } = _option
+    const deviceName = friendly_name || mac
+    const adbStatus = document.getElementById('adb-pairing-status')
+    
+    if (adb_paired === 1) {
+      if (!auto_detected) {
+        jeedomUtils.showAlert({ message: `{{Appairage ADB réussi pour}} ${deviceName}`, level: 'success' })
+      }
+      if (adbStatus) {
+        updatePairingStatusBadge(adbStatus, true)
+      }
+    } else {
+      const finalErrorMsg = errorMsg || '{{Erreur inconnue}}'
+      jeedomUtils.showAlert({ message: `{{Échec de l'appairage ADB pour}} ${deviceName} : ${finalErrorMsg}`, level: 'danger' })
+      // Badge changé seulement sur un refus de la TV (adb_paired = 0) ; sans conclusion (TV injoignable…), l'appairage connu reste affiché
+      if (adbStatus && adb_paired === 0) {
+        updatePairingStatusBadge(adbStatus, false)
+      }
+    }
+  })
+
+  document.body.unRegisterEvent('tvremote::tvremotePairingResult', 'tvremoteTvremotePairing').registerEvent('tvremote::tvremotePairingResult', function tvremoteTvremotePairing(event) {
+    const _option = event.detail
+    if (!_option) return
+    
+    const { friendly_name, mac, tvremote_paired, message: errorMsg, auto_detected } = _option
+    const deviceName = friendly_name || mac
+    const tvremoteStatus = document.getElementById('tvremote-pairing-status')
+    
+    if (tvremote_paired === 1) {
+      if (!auto_detected) {
+        jeedomUtils.showAlert({ message: `{{Appairage TVRemote réussi pour}} ${deviceName}`, level: 'success' })
+      }
+      if (tvremoteStatus) {
+        updatePairingStatusBadge(tvremoteStatus, true)
+      }
+    } else if (tvremote_paired === 0) {
+      // Détection automatique (TV non appairée) : alerte déjà affichée par le plugin, seul le badge change
+      if (!auto_detected) {
         const finalErrorMsg = errorMsg || '{{Erreur inconnue}}'
-        jeedomUtils.showAlert({ message: `{{Échec de l'appairage ADB pour}} ${deviceName} : ${finalErrorMsg}`, level: 'danger' })
-        // Badge changé seulement sur un refus de la TV (adb_paired = 0) ; sans conclusion (TV injoignable…), l'appairage connu reste affiché
-        if (adbStatus && adb_paired === 0) {
-          updatePairingStatusBadge(adbStatus, false)
-        }
+        jeedomUtils.showAlert({ message: `{{Échec de l'appairage TVRemote pour}} ${deviceName} : ${finalErrorMsg}`, level: 'danger' })
+      }
+      if (tvremoteStatus) {
+        updatePairingStatusBadge(tvremoteStatus, false)
       }
     }
-  }
-  
-  if (!window.tvremoteEventHandlers.tvremotePairing) {
-    window.tvremoteEventHandlers.tvremotePairing = function(event) {
-      const _option = event.detail
-      if (!_option) return
-      
-      const { friendly_name, mac, tvremote_paired, message: errorMsg, auto_detected } = _option
-      const deviceName = friendly_name || mac
-      const tvremoteStatus = document.getElementById('tvremote-pairing-status')
-      
-      if (tvremote_paired === 1) {
-        if (!auto_detected) {
-          jeedomUtils.showAlert({ message: `{{Appairage TVRemote réussi pour}} ${deviceName}`, level: 'success' })
-        }
-        if (tvremoteStatus) {
-          updatePairingStatusBadge(tvremoteStatus, true)
-        }
-      } else if (tvremote_paired === 0) {
-        // Détection automatique (TV non appairée) : alerte déjà affichée par le plugin, seul le badge change
-        if (!auto_detected) {
-          const finalErrorMsg = errorMsg || '{{Erreur inconnue}}'
-          jeedomUtils.showAlert({ message: `{{Échec de l'appairage TVRemote pour}} ${deviceName} : ${finalErrorMsg}`, level: 'danger' })
-        }
-        if (tvremoteStatus) {
-          updatePairingStatusBadge(tvremoteStatus, false)
-        }
+  })
+
+  document.body.unRegisterEvent('tvremote::scanResult', 'tvremoteScanResult').registerEvent('tvremote::scanResult', function tvremoteScanResult(event) {
+    const _option = event.detail
+    if (_option?.friendly_name) {
+      if (_option.isNew === 1) {
+        jeedomUtils.showAlert({ message: `[SCAN] TVRemote AJOUTE :: ${_option.friendly_name}`, level: 'success' })
+      } else if (_option.isNew === 0) {
+        jeedomUtils.showAlert({ message: `[SCAN] TVRemote MAJ :: ${_option.friendly_name}`, level: 'warning' })
       }
     }
-  }
-  
-  if (!window.tvremoteEventHandlers.scanResult) {
-    window.tvremoteEventHandlers.scanResult = function(event) {
-      const _option = event.detail
-      if (_option?.friendly_name) {
-        if (_option.isNew === 1) {
-          jeedomUtils.showAlert({ message: `[SCAN] TVRemote AJOUTE :: ${_option.friendly_name}`, level: 'success' })
-        } else if (_option.isNew === 0) {
-          jeedomUtils.showAlert({ message: `[SCAN] TVRemote MAJ :: ${_option.friendly_name}`, level: 'warning' })
-        }
-      }
+  })
+
+  document.body.unRegisterEvent('tvremote::scanState', 'tvremoteScanState').registerEvent('tvremote::scanState', function tvremoteScanState(event) {
+    const scanState = event.detail?.scanState
+    
+    const scanButtons = document.querySelectorAll(SELECTORS.SCAN_BUTTONS)
+    const scanIcons = document.querySelectorAll(SELECTORS.SCAN_ICONS)
+    const scanTexts = document.querySelectorAll(SELECTORS.SCAN_TEXTS)
+    
+    jeedomUtils.hideAlert()
+    
+    const isScanOn = scanState === 'scanOn'
+    
+    // Batch DOM updates with for...of (faster than forEach)
+    for (const el of scanButtons) {
+      el.setAttribute('data-scanState', isScanOn ? 'scanOff' : 'scanOn')
+      el.removeClass(isScanOn ? 'logoPrimary' : 'logoSecondary')
+        .addClass(isScanOn ? 'logoSecondary' : 'logoPrimary')
     }
-  }
-  
-  if (!window.tvremoteEventHandlers.scanState) {
-    window.tvremoteEventHandlers.scanState = function(event) {
-      const scanState = event.detail?.scanState
-      
-      const scanButtons = document.querySelectorAll(SELECTORS.SCAN_BUTTONS)
-      const scanIcons = document.querySelectorAll(SELECTORS.SCAN_ICONS)
-      const scanTexts = document.querySelectorAll(SELECTORS.SCAN_TEXTS)
-      
-      jeedomUtils.hideAlert()
-      
-      const isScanOn = scanState === 'scanOn'
-      
-      // Batch DOM updates with for...of (faster than forEach)
-      for (const el of scanButtons) {
-        el.setAttribute('data-scanState', isScanOn ? 'scanOff' : 'scanOn')
-        el.removeClass(isScanOn ? 'logoPrimary' : 'logoSecondary')
-          .addClass(isScanOn ? 'logoSecondary' : 'logoPrimary')
-      }
-      
-      for (const el of scanIcons) {
-        if (isScanOn) {
-          el.addClass('icon_red')
-        } else {
-          el.removeClass('icon_red')
-        }
-      }
-      
-      for (const el of scanTexts) {
-        el.textContent = isScanOn ? '{{Stop Scan}}' : '{{Scan}}'
-      }
-      
+    
+    for (const el of scanIcons) {
       if (isScanOn) {
-        jeedomUtils.showAlert({ message: '{{Mode SCAN actif pendant 60 secondes. (Cliquez sur STOP SCAN pour arrêter la découverte des équipements)}}', level: 'warning' })
-      } else if (window.jeeFrontEnd?.modifyWithoutSave) {
-        // Modifications non sauvegardées : pas de rechargement, qui les perdrait
-        jeedomUtils.showAlert({ message: '{{Scan terminé. Sauvegardez vos modifications, puis rechargez la page pour voir les équipements trouvés.}}', level: 'warning' })
+        el.addClass('icon_red')
       } else {
-        window.location.reload()
+        el.removeClass('icon_red')
       }
     }
-  }
-  
-  // Remove existing listeners to avoid duplicates (in case of page reload in Jeedom)
-  document.body.removeEventListener('tvremote::adbPairingResult', window.tvremoteEventHandlers.adbPairing)
-  document.body.removeEventListener('tvremote::tvremotePairingResult', window.tvremoteEventHandlers.tvremotePairing)
-  document.body.removeEventListener('tvremote::scanResult', window.tvremoteEventHandlers.scanResult)
-  document.body.removeEventListener('tvremote::scanState', window.tvremoteEventHandlers.scanState)
-  
-  // Attach event listeners (always executed on script load to ensure listeners are active)
-  document.body.addEventListener('tvremote::adbPairingResult', window.tvremoteEventHandlers.adbPairing)
-  document.body.addEventListener('tvremote::tvremotePairingResult', window.tvremoteEventHandlers.tvremotePairing)
-  document.body.addEventListener('tvremote::scanResult', window.tvremoteEventHandlers.scanResult)
-  document.body.addEventListener('tvremote::scanState', window.tvremoteEventHandlers.scanState)
+    
+    for (const el of scanTexts) {
+      el.textContent = isScanOn ? '{{Stop Scan}}' : '{{Scan}}'
+    }
+    
+    if (isScanOn) {
+      jeedomUtils.showAlert({ message: '{{Mode SCAN actif pendant 60 secondes. (Cliquez sur STOP SCAN pour arrêter la découverte des équipements)}}', level: 'warning' })
+    } else if (window.jeeFrontEnd?.modifyWithoutSave) {
+      // Modifications non sauvegardées : pas de rechargement, qui les perdrait
+      jeedomUtils.showAlert({ message: '{{Scan terminé. Sauvegardez vos modifications, puis rechargez la page pour voir les équipements trouvés.}}', level: 'warning' })
+    } else {
+      window.location.reload()
+    }
+  })
 })()
 
 // Update pairing status badges when configuration changes (for...of optimization)

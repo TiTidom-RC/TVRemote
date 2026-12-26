@@ -1,7 +1,7 @@
 {
 	"id": "tvremote",
 	"name": "TV Remote",
-	"pluginVersion": "1.4.5",
+	"pluginVersion": "1.4.6",
 	"description": {
 		"fr_FR": "Plugin pour contrôler les équipements Android de type Télévision (Sony, Nvidia Shield, Freebox TV, etc...) via le service de télécommande Google (TVRemote) ou via ADB. Il permet de contrôler les différentes fonctions de sa télévision (power, volume, entrées HDMI, lancement d'applications, chaînes TV, navigation dans l'interface, etc...)",
 		"en_US": "Plugin to control Android TV devices (Sony, Nvidia Shield, Freebox TV, etc...) via Google remote control service (TVRemote) or via ADB. It allows you to control various functions of your TV (power, volume, HDMI inputs, launching applications, TV channels, navigating the interface, etc...)",
@@ -13,7 +13,7 @@
 	"utilization": "Scannez les équipements de type Android TV présents sur votre réseau (vos équipements doivent être connectés sur votre réseau en filaire ou WiFi, avoir une IP). Lancez la procédure d'appairage TVRemote (si le service google.remotetv est implémenté) et/ou la procédure d'appairage ADB (si le débogage ADB est activé) pour ensuite contrôler ces équipements à partir de Jeedom. Les deux protocoles peuvent être utilisés simultanément selon les besoins.",
 	"licence": "AGPL",
 	"author": "TiTidom",
-	"require": "4.4.2",
+	"require": "4.5",
 	"category": "multimedia",
 	"hasDependency": true,
 	"hasOwnDeamon": true,

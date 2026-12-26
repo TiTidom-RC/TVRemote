@@ -2,6 +2,8 @@
 Lancement depuis resources/tvremoted :  python -m unittest discover -s tests -t . """
 
 import logging
+import os
+import re
 import unittest
 
 import tvremoted
@@ -21,6 +23,23 @@ class ClientNameTest(unittest.TestCase):
 
     def testEmptyNameFallsBackToJeedom(self):
         self.assertEqual(newConfig(jeedomname='  ').client_name, 'Plugin TVRemote :: Jeedom')
+
+
+class DefaultPortTest(unittest.TestCase):
+    def read(self, relativePath):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', relativePath), encoding='utf-8') as file:
+            return file.read()
+
+    def testDefaultPortIsTheSameEverywhere(self):
+        self.assertIn("const SOCKET_PORT = '61112';", self.read('core/class/tvremote.class.php'))
+        self.assertIn('data-l1key="socketport" placeholder="61112"', self.read('plugin_info/configuration.php'))
+        self.assertEqual(61112, newConfig().socket_port)
+
+    def testInstallationOnlyFillsAnEmptyPort(self):
+        """ Installation et mise à jour : un port déjà enregistré est gardé """
+        install = self.read('plugin_info/install.php')
+        writes = re.findall(r"if \(config::byKey\('socketport', 'tvremote'\) == ''\) \{\s+config::save\('socketport', tvremote::SOCKET_PORT, 'tvremote'\);", install)
+        self.assertEqual((2, 2), (len(writes), install.count("config::save('socketport'")))
 
 
 class PatternRemapFilterTest(unittest.TestCase):

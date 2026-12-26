@@ -112,7 +112,7 @@ class Config(object):
 
     @property
     def socket_port(self):
-        return int(self._kwargs.get('socketport', 55112))
+        return int(self._kwargs.get('socketport', 61112))
 
     @property
     def log_level(self):

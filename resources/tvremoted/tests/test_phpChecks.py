@@ -19,6 +19,14 @@ class PhpChecksTest(unittest.TestCase):
     def testCustomCommandDecoding(self):
         self.assertScriptPasses('check_custom_cmd.php')
 
+    def testInstallMessages(self):
+        """ Messages d'activation et de mise à jour, sans effacer les autres messages du plugin """
+        self.assertScriptPasses('check_install_messages.php')
+
+    def testInstallCleanup(self):
+        """ Mise à jour : fichiers de développement laissés par les anciennes versions supprimés """
+        self.assertScriptPasses('check_install_cleanup.php')
+
     def testDaemonMessages(self):
         """ Callback du démon : clés traitées indépendamment, erreur limitée à son équipement, statuts d'appairage, niveaux de log """
         self.assertScriptPasses('check_daemon_message.php')
