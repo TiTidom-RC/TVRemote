@@ -272,8 +272,6 @@
     },
     "plugins\/tvremote\/plugin_info\/install.php": {
         "Activation du plugin TV Remote (version %s)": "Enabling the TV Remote plugin (version %s)",
-        "Mise à jour du plugin TV Remote (version %s)": "TV Remote plugin update (version %s)",
-        "Une erreur est survenue à la mise à jour automatique des dépendances. Vérifiez les logs et relancez les dépendances manuellement": "An error has occurred when automatically updating dependencies. Check the logs and relaunch the dependencies manually",
-        "Veuillez vérifier les dépendances": "Please check dependencies"
+        "Mise à jour du plugin TV Remote (version %s)": "TV Remote plugin update (version %s)"
     }
 }
