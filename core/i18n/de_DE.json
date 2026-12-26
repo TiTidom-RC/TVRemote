@@ -44,6 +44,9 @@
         "Key Code": "Schlüsselcode",
         "L\\'option \"Activer ADB\" doit être cochée pour procéder à l\\'appairage": "Die Option „ADB aktivieren” muss aktiviert sein, um die Kopplung durchzuführen.",
         "L\\'équipement doit être activé pour procéder à l\\'appairage ADB": "Das Gerät muss aktiviert sein, um das ADB-Pairing durchzuführen.",
+        "Le port %s est déjà utilisé par le plugin « %s » : changez le port de l'un des deux plugins": "Der Port %s wird bereits vom Plugin „%s“ verwendet: Ändern Sie den Port eines der beiden Plugins.",
+        "Le port %s est déjà utilisé par le programme « %s » : changez le port de l'un des deux": "Der Port %s wird bereits vom Programm „%s“ verwendet: Ändern Sie den Port eines der beiden Programme.",
+        "Le port %s est déjà utilisé par un autre programme : changez le port de l'un des deux": "Der Port %s wird bereits von einem anderen Programm verwendet: Ändern Sie den Port eines der beiden Programme.",
         "Left": "Left",
         "MAC manquante": "MAC fehlt",
         "Media Forward": "Media Forward",
@@ -75,7 +78,6 @@
         "Up": "Up",
         "Update LastTime": "Update LastTime",
         "Update LastTime (TS)": "Update LastTime (TS)",
-        "Veuillez vérifier la configuration": "Bitte überprüfen Sie die Konfiguration",
         "Volume": "Lautstärke",
         "Volume Down": "Lautstärke Down",
         "Volume Up": "Lautstärke Up",
@@ -83,9 +85,6 @@
         "[KO] Communication impossible avec le démon car il n\\'est pas démarré !": "[KO] Kommunikation mit dem Dämon ist nicht möglich, da er nicht gestartet wurde!",
         "[KO] Information manquante (MAC) pour créer l\\'équipement": "[KO] Fehlende Informationen (MAC) zur Erstellung der Anlage",
         "Équipement introuvable (sauvegardez l\\'équipement avant l\\'appairage)": "Gerät nicht gefunden (sichern Sie das Gerät vor dem Koppeln)"
-    },
-    "plugins\/tvremote\/core\/php\/jeetvremote.php": {
-        "Vous n\\'etes pas autorisé à effectuer cette action": "Sie sind nicht berechtigt, diese Aktion durchzuführen"
     },
     "plugins\/tvremote\/desktop\/js\/logfilters.tvremote.js": {
         "Erreur lors de la sauvegarde": "Fehler beim Speichern",
@@ -269,9 +268,11 @@
         "Version de Python utilisée par le Plugin (A indiquer sur Community)": "Vom Plugin verwendete Python-Version (Auf Community anzugeben)",
         "Version du Plugin (A indiquer sur Community)": "Version des Plugins (Auf Community anzugeben)",
         "Warning": "Warnung",
-        "[ATTENTION] Ne changez ce paramètre qu'en cas de nécessité. (Défaut = 55112)": "[ACHTUNG] Ändern Sie diesen Parameter nur, wenn es unbedingt notwendig ist. (Standard = 55112)"
+        "[ATTENTION] Ne changez ce paramètre qu'en cas de nécessité. (Défaut = 61112)": "[ACHTUNG] Ändern Sie diese Einstellung nur, wenn es unbedingt erforderlich ist. (Standardwert = 61112)"
     },
     "plugins\/tvremote\/plugin_info\/install.php": {
+        "Activation du plugin TV Remote (version %s)": "Aktivierung des TV-Remote-Plugins (Version %s)",
+        "Mise à jour du plugin TV Remote (version %s)": "Update des TV Remote-Plugins (Version %s)",
         "Une erreur est survenue à la mise à jour automatique des dépendances. Vérifiez les logs et relancez les dépendances manuellement": "Beim automatischen Aktualisieren der Abhängigkeiten ist ein Fehler aufgetreten. Überprüfen Sie die Logs und starten Sie die Abhängigkeiten manuell neu",
         "Veuillez vérifier les dépendances": "Bitte überprüfen Sie die Abhängigkeiten"
     }

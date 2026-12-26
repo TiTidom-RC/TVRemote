@@ -44,6 +44,9 @@
         "Key Code": "Key Code",
         "L\\'option \"Activer ADB\" doit être cochée pour procéder à l\\'appairage": "The \"Enable ADB\" option must be checked to proceed with pairing.",
         "L\\'équipement doit être activé pour procéder à l\\'appairage ADB": "The device must be activated to proceed with ADB pairing.",
+        "Le port %s est déjà utilisé par le plugin « %s » : changez le port de l'un des deux plugins": "Port %s is already in use by the \"%s\" plugin: change the port for one of the two plugins",
+        "Le port %s est déjà utilisé par le programme « %s » : changez le port de l'un des deux": "Port %s is already in use by the program \"%s\": change the port for one of the two",
+        "Le port %s est déjà utilisé par un autre programme : changez le port de l'un des deux": "Port %s is already in use by another program: change the port for one of the two",
         "Left": "Left",
         "MAC manquante": "MAC missing",
         "Media Forward": "Media Forward",
@@ -75,7 +78,6 @@
         "Up": "Up",
         "Update LastTime": "Update LastTime",
         "Update LastTime (TS)": "Update LastTime (TS)",
-        "Veuillez vérifier la configuration": "Please check configuration",
         "Volume": "Volume",
         "Volume Down": "Volume Down",
         "Volume Up": "Volume Up",
@@ -83,9 +85,6 @@
         "[KO] Communication impossible avec le démon car il n\\'est pas démarré !": "[KO] No communication with the daemon because it hasn't started !",
         "[KO] Information manquante (MAC) pour créer l\\'équipement": "[KO] Missing MAC information to create equipment",
         "Équipement introuvable (sauvegardez l\\'équipement avant l\\'appairage)": "Device not found (back up the device before pairing)"
-    },
-    "plugins\/tvremote\/core\/php\/jeetvremote.php": {
-        "Vous n\\'etes pas autorisé à effectuer cette action": "You are not authorized to perform this action"
     },
     "plugins\/tvremote\/desktop\/js\/logfilters.tvremote.js": {
         "Erreur lors de la sauvegarde": "Error while saving",
@@ -269,9 +268,11 @@
         "Version de Python utilisée par le Plugin (A indiquer sur Community)": "Python version used by Plugin (To be specified on Community)",
         "Version du Plugin (A indiquer sur Community)": "Plugin version (To be indicated on Community)",
         "Warning": "Warning",
-        "[ATTENTION] Ne changez ce paramètre qu'en cas de nécessité. (Défaut = 55112)": "[WARNING] Only change this parameter if necessary. (Default = 55112)"
+        "[ATTENTION] Ne changez ce paramètre qu'en cas de nécessité. (Défaut = 61112)": "[WARNING] Do not change this setting unless necessary. (Default = 61112)"
     },
     "plugins\/tvremote\/plugin_info\/install.php": {
+        "Activation du plugin TV Remote (version %s)": "Enabling the TV Remote plugin (version %s)",
+        "Mise à jour du plugin TV Remote (version %s)": "TV Remote plugin update (version %s)",
         "Une erreur est survenue à la mise à jour automatique des dépendances. Vérifiez les logs et relancez les dépendances manuellement": "An error has occurred when automatically updating dependencies. Check the logs and relaunch the dependencies manually",
         "Veuillez vérifier les dépendances": "Please check dependencies"
     }
