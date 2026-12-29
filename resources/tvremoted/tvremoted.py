@@ -967,20 +967,23 @@ class TVRemoted:
         # self._tvhosts_task = None
         # self._search_task = None
 
-    async def main(self) -> None:
+    async def main(self) -> int:
         """
-        The is the entry point of your daemon.
-        You should start the asyncio loop with this function like this: `asyncio.run(daemon.main())`
+        Point d'entrée du démon, à lancer par `asyncio.run(daemon.main())`. Retourne le code de sortie du processus.
+        Ordre du démarrage, commun aux démons des plugins : port ouvert (déjà pris : OSError), Jeedom vérifié, fichier PID écrit (Jeedom voit
+        alors le démon démarré), puis démarrage annoncé.
         """
+        listener = Listener(self._config.socket_host, self._config.socket_port, self._on_socket_message)
+        await listener.open()
+
         self._jeedom_publisher = Publisher(self._config.callback_url, self._config.api_key, self._config.cycle_factor * self._config.cycle_comm)
         if not await self._jeedom_publisher.test_callback():
-            self._logger.info("[CALLBACK] Test :: KO")
-            return
-        else:
-            self._logger.info("[CALLBACK] Test :: OK")
+            self._logger.error("[CALLBACK] Test :: KO")
+            return 1
+        self._logger.info("[CALLBACK] Test :: OK")
 
         # _listen_task & _send_task are 2 background tasks handling communication with the daemon
-        self._listen_task = Listener.create_listen_task(self._config.socket_host, self._config.socket_port, self._on_socket_message)
+        self._listen_task = asyncio.create_task(listener.listen())
         self._send_task = self._jeedom_publisher.create_send_task()  # Not needed if you don't need to send change to Jeedom in cycle but only immediately
 
         # create your own background tasks here.
@@ -990,8 +993,8 @@ class TVRemoted:
         
         # register signal handler
         await self.__add_signal_handler()
-        await asyncio.sleep(1)  # allow all tasks to start
 
+        Utils.write_pid(str(self._config.pid_filename))
         self._logger.info("[MAIN] Ready")
         
         # Informer Jeedom que le démon est démarré
@@ -1001,6 +1004,7 @@ class TVRemoted:
         # ensure that the loop continues to run until all tasks are completed or canceled, you must list here all tasks previously created
         self._config.tasks = [self._listen_task, self._send_task, self._main_task]
         await asyncio.gather(*self._config.tasks)
+        return 0
         
     async def __add_signal_handler(self) -> None:
         """
@@ -1749,21 +1753,25 @@ def get_args() -> argparse.Namespace:
 
     return parser.parse_args()
 
-def shutdown() -> None:
+def shutdown(exit_code: int) -> None:
     _LOGGER.info("[SHUTDOWN] Shuting down")
     config.is_ending = True
 
     _LOGGER.debug("[SHUTDOWN] Removing PID file %s", config.pid_filename)
     try:
-        os.remove(config.pid_filename)
+        # Fichier d'un autre démon (démarrage refusé, port déjà pris) : laissé, sinon Jeedom croirait l'autre arrêté
+        with open(config.pid_filename, encoding='ascii') as pid_file:
+            owner = pid_file.read().strip()
+        if owner == str(os.getpid()):
+            os.remove(config.pid_filename)
     except FileNotFoundError:
         _LOGGER.debug("[SHUTDOWN] PID file already removed or does not exist")
     except Exception as e:
         _LOGGER.error("[SHUTDOWN] Error removing PID file: %s", e)
 
-    _LOGGER.debug("[SHUTDOWN] Exit 0")
+    _LOGGER.info("[SHUTDOWN] Exit %d", exit_code)
     sys.stdout.flush()
-    os._exit(0)
+    os._exit(exit_code)
 
 # ----------------------------------------------------------------------------
 
@@ -1801,6 +1809,7 @@ if __name__ == '__main__':
         _active_count = sum(1 for r in config.log_filters if r.get('enabled', True))
         logging.info('[DAEMON][LOGFILTERS] %d filtre(s) actif(s) sur %d', _active_count, len(config.log_filters))
 
+    exit_code = 1
     try:
         _LOGGER.info('[DAEMON] Starting Daemon')
         _LOGGER.info('[DAEMON] Plugin Version: %s', config.plugin_version)
@@ -1821,10 +1830,8 @@ if __name__ == '__main__':
         _LOGGER.info('[DAEMON] CallBack: %s', config.callback_url)
         _LOGGER.info('[DAEMON] Cert/Key Files: %s :: %s', config.cert_file, config.key_file)
 
-        Utils.write_pid(str(config.pid_filename))
-
         daemon = TVRemoted(config)
-        asyncio.run(daemon.main())
+        exit_code = asyncio.run(daemon.main())
     except Exception as e:
         exception_type, exception_object, exception_traceback = sys.exc_info()
         if exception_traceback is not None:
@@ -1834,4 +1841,4 @@ if __name__ == '__main__':
         else:
             _LOGGER.error('[DAEMON] Fatal error: %s(%s)', e, exception_type)
         _LOGGER.debug(traceback.format_exc())
-    shutdown()
+    shutdown(exit_code)

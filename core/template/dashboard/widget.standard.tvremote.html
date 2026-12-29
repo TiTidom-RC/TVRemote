@@ -1075,14 +1075,15 @@
 
         div.eqLogic-widget[data-eqLogic_uid="#uid#"] div.widget-name .tvremote-name-left {
             display: flex;
-            flex: 0 1 auto;
+            flex: 1 1 0;
             justify-content: flex-start;
             align-items: center;
         }
 
         div.eqLogic-widget[data-eqLogic_uid="#uid#"] div.widget-name .tvremote-name-center {
             display: flex;
-            flex: 1 1 auto;
+            flex: 0 1 auto;
+            min-width: 0;
             justify-content: center;
             text-align: center;
         }
@@ -1095,7 +1096,7 @@
 
         div.eqLogic-widget[data-eqLogic_uid="#uid#"] div.widget-name .tvremote-name-right {
             display: flex;
-            flex: 0 1 auto;
+            flex: 1 1 0;
             justify-content: flex-end;
             align-items: center;
         }
