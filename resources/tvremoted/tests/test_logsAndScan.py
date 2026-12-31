@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -20,6 +21,13 @@ from jeedom.utils import SECRET_MASK, SecretMaskFilter, Utils, maskSecrets
 from tests.helpers import API_KEY, FakePublisher, FakeRemote, newConfig
 
 SERVICE = '_androidtvremote2._tcp.local.'
+TESTS = os.path.dirname(os.path.abspath(__file__))
+REFERENCE_CASES = os.path.join(TESTS, '..', '..', '..', '..', 'mcpIA', 'resources', 'mcpiad', 'tests', 'mask_secrets_cases.json')
+
+
+def loadCommonCases() -> list[dict]:
+    with open(os.path.join(TESTS, 'mask_secrets_common.json'), encoding='utf-8') as file:
+        return json.load(file)
 
 
 class LogLevelTest(unittest.TestCase):
@@ -49,6 +57,27 @@ class SecretMaskTest(unittest.TestCase):
             self.assertEqual(maskSecrets(text), expected)
         for text in self.cases['unchanged']:
             self.assertEqual(maskSecrets(text), text)
+
+    def testCommonCases(self):
+        """ Règle de masquage commune aux plugins : mêmes cas partout ; un texte déjà masqué ne change plus """
+        for case in loadCommonCases():
+            with self.subTest(case['label']):
+                self.assertEqual(maskSecrets(case['input']), case['expected'])
+                self.assertEqual(maskSecrets(case['expected']), case['expected'])
+
+    @unittest.skipUnless(os.path.isfile(REFERENCE_CASES), 'dépôt mcpIA absent')
+    def testCommonCasesAreUpToDate(self):
+        """ Copie des cas à jour, quand le dépôt de référence (mcpIA) est à côté de celui-ci """
+        with open(REFERENCE_CASES, encoding='utf-8') as file:
+            self.assertEqual(loadCommonCases(), json.load(file))
+
+    def testLongTextStaysFast(self):
+        """ Chaque ligne de log du démon passe par le masquage : jamais de temps quadratique """
+        for text in ('password="' + 'ab ' * 60000, 'pwd=x' + '\\' * 200000 + 'z', 'http://' + 'a.' * 100000):
+            with self.subTest(text[:10]):
+                started = time.perf_counter()
+                maskSecrets(text)
+                self.assertLess(time.perf_counter() - started, 5.0)
 
     def testFilterMasksTheMessageAndItsArguments(self):
         record = self.record('Callback %s?apikey=%s', ('http://127.0.0.1/cb', API_KEY))
