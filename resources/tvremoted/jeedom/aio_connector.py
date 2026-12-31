@@ -63,7 +63,11 @@ class Publisher():
     REQUEST_TIMEOUT = 30
 
     def __init__(self, callback_url: str, api_key: str, cycle: float = 0.5) -> None:
-        self._jeedom_session = aiohttp.ClientSession(headers={'X-Api-Key': api_key}, timeout=aiohttp.ClientTimeout(total=self.REQUEST_TIMEOUT))
+        # Une seule session, mais une connexion par requête : Apache ferme une connexion inactive après 5 s (KeepAliveTimeout), et un POST
+        # envoyé au même moment est perdu (« Server disconnected »). aiohttp ne le rejoue pas, à raison : l'action a pu être exécutée.
+        # Coût : moins de 1 ms par requête, et aucun processus Apache occupé pour rien après une salve.
+        self._jeedom_session = aiohttp.ClientSession(headers={'X-Api-Key': api_key}, timeout=aiohttp.ClientTimeout(total=self.REQUEST_TIMEOUT),
+                                                     connector=aiohttp.TCPConnector(force_close=True))
         self._callback_url = callback_url
         self._cycle = cycle if (cycle > 0 and cycle < 10) else 0.5
         self._logger = logging.getLogger(__name__)
@@ -109,6 +113,10 @@ class Publisher():
                 await asyncio.sleep(self._cycle)
         except asyncio.CancelledError:
             self._logger.info("[PUBLISHER] Send async cancelled")
+
+    async def close(self) -> None:
+        """Ferme proprement la session aiohttp."""
+        await self._jeedom_session.close()
 
     async def send_to_jeedom(self, payload):
         """

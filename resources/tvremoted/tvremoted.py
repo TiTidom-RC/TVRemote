@@ -970,21 +970,29 @@ class TVRemoted:
     async def main(self) -> int:
         """
         Point d'entrée du démon, à lancer par `asyncio.run(daemon.main())`. Retourne le code de sortie du processus.
-        Ordre du démarrage, commun aux démons des plugins : port ouvert (déjà pris : OSError), Jeedom vérifié, fichier PID écrit (Jeedom voit
-        alors le démon démarré), puis démarrage annoncé.
         """
         listener = Listener(self._config.socket_host, self._config.socket_port, self._on_socket_message)
         await listener.open()
 
         self._jeedom_publisher = Publisher(self._config.callback_url, self._config.api_key, self._config.cycle_factor * self._config.cycle_comm)
-        if not await self._jeedom_publisher.test_callback():
+        try:
+            return await self._run(listener, self._jeedom_publisher)
+        finally:
+            await self._jeedom_publisher.close()
+
+    async def _run(self, listener: Listener, publisher: Publisher) -> int:
+        """
+        Démarre le démon, puis attend la fin de ses tâches. Ordre du démarrage, commun aux démons des plugins : port ouvert (par main(), déjà
+        pris : OSError), Jeedom vérifié, fichier PID écrit (Jeedom voit alors le démon démarré), puis démarrage annoncé.
+        """
+        if not await publisher.test_callback():
             self._logger.error("[CALLBACK] Test :: KO")
             return 1
         self._logger.info("[CALLBACK] Test :: OK")
 
         # _listen_task & _send_task are 2 background tasks handling communication with the daemon
         self._listen_task = asyncio.create_task(listener.listen())
-        self._send_task = self._jeedom_publisher.create_send_task()  # Not needed if you don't need to send change to Jeedom in cycle but only immediately
+        self._send_task = publisher.create_send_task()  # Not needed if you don't need to send change to Jeedom in cycle but only immediately
 
         # create your own background tasks here.
         # self._search_task = asyncio.create_task(self._search_animals())
@@ -998,7 +1006,7 @@ class TVRemoted:
         self._logger.info("[MAIN] Ready")
         
         # Informer Jeedom que le démon est démarré
-        await self._jeedom_publisher.send_to_jeedom({'daemonStarted': 1})
+        await publisher.send_to_jeedom({'daemonStarted': 1})
         self._logger.info("[MAINLOOP] DaemonStarted Info :: OK")
         
         # ensure that the loop continues to run until all tasks are completed or canceled, you must list here all tasks previously created
