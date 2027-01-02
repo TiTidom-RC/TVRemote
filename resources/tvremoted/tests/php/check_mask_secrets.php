@@ -11,4 +11,10 @@ foreach ($cases['masked'] as [$input, $expected]) {
 foreach ($cases['unchanged'] as $line) {
     check(tvremote::maskSecrets($line) === $line, 'inchangé : ' . $line . ' => ' . tvremote::maskSecrets($line));
 }
+// Règle de masquage commune aux plugins : mêmes cas partout
+$cases = json_decode(file_get_contents(__DIR__ . '/../mask_secrets_common.json'), true);
+check(is_array($cases) && count($cases) > 0, 'cas communs lus');
+foreach ($cases as $case) {
+    check(tvremote::maskSecrets($case['input']) === $case['expected'], $case['label'] . ' => ' . tvremote::maskSecrets($case['input']));
+}
 echo 'OK' . PHP_EOL;

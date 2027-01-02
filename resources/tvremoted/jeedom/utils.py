@@ -4,18 +4,38 @@ import re
 
 SECRET_MASK = 'sEcReT'
 
+# Noms secrets, seuls ou en fin de nom composé : password, mqtt_password, accessToken, mqttPass…
+_SECRET_NAMES = (r'\w*(?:(?:api|private|secret|access)[_-]?key|token|secret|password|passwd|passphrase|pwd|code_?verifier)'
+                 r'|(?:\w*(?:_|(?-i:[a-z](?=P))))?pass')
+_NAME = r'\b(?:' + _SECRET_NAMES + ')'
+# Les plus courants, noms entiers : pour les écritures avec espaces (« password : abc »), où rien ne distingue un mot de passe d'une phrase
+_COMMON_NAME = r'(?<!\[)\b(?:(?:access_?|refresh_?|mcp_?)?token|api[_-]?key|client_?secret|code_?verifier|password|passwd|passphrase|pass|pwd)'
+_NOT_SECRET = r"""(?!(?:null|true|false|none)(?:[\s&,;)\]}"'\\]|$))"""
+# Valeur sans guillemets, jusqu'à un séparateur ou un guillemet échappé ou non ; une suite de \ est lue d'un bloc (temps linéaire)
+_VALUE = r"""(?:[^\s&,}\\"']|\\+(?![\\"']))++"""
+# Début d'une URL, ancré en début de mot : sans cela, temps quadratique sur un long texte à points
+_SCHEME = r'(?<![a-z0-9+.-])[a-z][a-z0-9+.-]*:(?:\\?/){2}'
+
 # Règles de masquage des secrets, uniques côté Python (miroir de tvremote::maskSecrets côté PHP) : toute nouvelle donnée
 # sensible est ajoutée ici, des deux côtés, plutôt que masquée au cas par cas.
 _SECRET_RULES = [
-    # Identifiants dans une URL, y compris échappée en JSON : l'URL reste lisible et lançable (avant la règle des mots-clés)
-    (re.compile(r'''(\b[a-z][a-z0-9+.-]*:(?:\\?/){2})[^\s/?#"'@:\\]+:[^\s/?#"']*@''', re.IGNORECASE), r'\1uSeR:' + SECRET_MASK + '@'),
-    (re.compile(r'''(\b[a-z][a-z0-9+.-]*:(?:\\?/){2})[^\s/?#"':\\]+@''', re.IGNORECASE), r'\1uSeR@'),
-    (re.compile(r'''(\bbearer\s+)[^\s"']+''', re.IGNORECASE), r'\1' + SECRET_MASK),
+    # Identifiants dans une URL, y compris échappée en JSON : l'URL reste lisible (avant la règle des noms, « token:… » pouvant être un identifiant)
+    (re.compile('(' + _SCHEME + r''')[^\s/?#"'@:\\]+:[^\s/?#"']*@''', re.IGNORECASE | re.ASCII), r'\1uSeR:' + SECRET_MASK + r'@'),
+    (re.compile('(' + _SCHEME + r''')[^\s/?#"':\\]+@''', re.IGNORECASE | re.ASCII), r'\1uSeR@'),
+    (re.compile(r'(\bbearer\s+)' + _VALUE, re.IGNORECASE | re.ASCII), r'\1' + SECRET_MASK),
     # Argument de la ligne de commande du démon
-    (re.compile(r'(--apikey\s+)\S+'), r'\1' + SECRET_MASK),
-    # Clé API, token ou mot de passe dans un message (JSON, dict Python, paramètre d'URL, texte saisi : commande ADB Shell,
-    # commande personnalisée, lien d'appli), avec ou sans guillemets
-    (re.compile(r'''(["']?\b(?:apikey|api_key|token|access_token|refresh_token|accessToken|refreshToken|client_secret|clientSecret|password|passwd|pass|pwd)\b["']?\s*[:=]\s*["']?)[^"'&\s,}]+''', re.IGNORECASE), r'\1' + SECRET_MASK),
+    (re.compile(r'''(--apikey\s+\\*["']?)''' + _VALUE, re.ASCII), r'\1' + SECRET_MASK),
+    # Un nom secret et sa valeur, selon la forme écrite. Chaîne : "password":"abc", 'password' => 'abc', {'password': 'abc'}, ou \"password\":\"abc\" dans un JSON
+    # contenu dans un autre. \2 : échappement du guillemet ouvrant ; un \ ou un guillemet de la valeur s'écrit alors \2\2\ suivi de ce
+    # caractère. Lue jusqu'au guillemet fermant, ou jusqu'à la fin d'un texte coupé
+    (re.compile('(' + _NAME + r'''#?\\*["']?\s*(?::|=>?)\s*(\\*)(["']))(?=\S)(?:\2\2\\[\\"']|(?!\2\3).)++''', re.IGNORECASE | re.ASCII | re.DOTALL), r'\1' + SECRET_MASK),
+    # Nombre : "token":123, remplacé par une chaîne ; ni 0 ni 1 (oui ou non), ni une quantité ("maxToken":4096)
+    (re.compile(r'(\b(?!(?:max|min|nb)(?-i:[_A-Z]))(?:' + _SECRET_NAMES + r''')#?(\\*["'])\s*:\s*)''' + _NOT_SECRET
+                + r'(?![01](?![\w.+-]))[\w.+-]+', re.IGNORECASE | re.ASCII), r'\1\2' + SECRET_MASK + r'\2'),
+    # Valeur collée, sans guillemets : pwd=abc, token: abc
+    (re.compile('(' + _NAME + r'(?:=|:\s+))' + _NOT_SECRET + _VALUE, re.IGNORECASE | re.ASCII), r'\1' + SECRET_MASK),
+    # Autres écritures sans guillemets : password:abc, password : abc, password = abc ; ni « a::token::b », ni « == », ni du code ($x)
+    (re.compile('(' + _COMMON_NAME + r'(?:\s*:(?!:)\s*|\s*=(?![=>])\s*))(?!\$)' + _NOT_SECRET + _VALUE, re.IGNORECASE | re.ASCII), r'\1' + SECRET_MASK),
 ]
 
 
