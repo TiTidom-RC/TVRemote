@@ -4,6 +4,12 @@
 
 - **Commits** : faits exclusivement par l'utilisateur via GitHub Desktop. Ne jamais commiter, pousser ni fusionner soi-même. Une PR se crée (`gh pr create`) seulement à la demande de l'utilisateur, qui la relit et la fusionne : titre `vX.Y.Z` pour un plugin, description courte en français, sans mention d'IA ni donnée privée (nom de machine, adresse). En fin de tâche, lister les fichiers modifiés. Quand c'est utile pour garder des commits propres et séparés (par exemple avant d'enchaîner sur une autre tâche), signaler que c'est le bon moment pour committer, en précisant le périmètre du commit.
 
+## Documentation utilisateur (repo voisin `../Documentation`)
+
+- Changelog stable : `../Documentation/fr_FR/TVRemote/changelog.md` ; beta : `../Documentation/fr_FR/TVRemote/beta/changelog.md` ; doc : `../Documentation/fr_FR/TVRemote/index.md`.
+- Format et ton : voir `../Documentation/CLAUDE.md`. Commits séparés de ceux de ce repo.
+- Annonces sur le forum (structure, style, format des liens vers le changelog) : lire `../Documentation/_docs/forum-announcements.md` avant de rédiger.
+
 ## Compatibilité PHP
 
 - Le code doit fonctionner en PHP 7.4 (Debian 11), 8.2 (Debian 12) et 8.4 (Debian 13). Debian 11 est en fin de vie : la compatibilité 7.4 est maintenue par choix, le temps que les utilisateurs migrent leur Jeedom vers Debian 12 minimum. Aucune syntaxe ni fonction propre à PHP 8.x.
